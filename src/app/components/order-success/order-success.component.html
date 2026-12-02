@@ -26,12 +26,11 @@
     </p>
 
     <!-- Order Info -->
-    <div class="order-info" *ngIf="orderId">
-
-      <p>
-        <strong>Original Order ID</strong>
-        <span class="order-id">{{ orderId }}</span>
-      </p>
+<div class="order-info" *ngIf="orderId || (isExchange && exchangeRequestId)">
+     <p *ngIf="orderId">
+  <strong>Original Order ID</strong>
+  <span class="order-id">{{ orderId }}</span>
+</p>
 
       <!-- Exchange Request ID -->
       <p *ngIf="isExchange && exchangeRequestId">
@@ -41,9 +40,9 @@
 
       <!-- Exchange Status -->
       <p *ngIf="isExchange">
-        <strong>Exchange Status</strong>
-        <span class="exchange-approved">Approved</span>
-      </p>
+  <strong>Exchange Payment</strong>
+  <span class="exchange-approved">Payment Successful</span>
+</p>
 
       <!-- Normal Order Note -->
       <p class="note" *ngIf="!isExchange">

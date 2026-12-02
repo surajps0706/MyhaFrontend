@@ -847,7 +847,8 @@ private verifyExchangePayment(
   requestId: string,
   razorpayOrderId: string,
   razorpayPaymentId: string,
-  razorpaySignature: string
+  razorpaySignature: string,
+  retryAttempt: number = 0
 ): void {
 
   this.isProcessingPayment = true;
@@ -874,14 +875,46 @@ private verifyExchangePayment(
         );
 
         // Stop if backend verification failed
-        if (!response?.success) {
+        // Handle payment still processing
+if (response?.pending === true) {
 
-          this.errorMessage =
-            response?.message ||
-            'Payment verification failed. Please contact support.';
+  if (retryAttempt < 10) {
 
-          return;
-        }
+    this.successMessage =
+      `Payment is processing. Checking confirmation (${retryAttempt + 1}/10)...`;
+
+    setTimeout(() => {
+
+      this.verifyExchangePayment(
+        requestId,
+        razorpayOrderId,
+        razorpayPaymentId,
+        razorpaySignature,
+        retryAttempt + 1
+      );
+
+    }, 3000);
+
+    return;
+  }
+
+  this.isProcessingPayment = false;
+
+  this.errorMessage =
+    'Payment is taking longer than expected. Please do not pay again. Contact support with your exchange request ID.';
+
+  return;
+}
+
+// Stop if backend verification failed
+if (!response?.success) {
+
+  this.errorMessage =
+    response?.message ||
+    'Payment verification failed. Please contact support.';
+
+  return;
+}
 
         // Original order ID
         const originalOrderId = String(

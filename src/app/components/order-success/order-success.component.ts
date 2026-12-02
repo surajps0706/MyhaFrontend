@@ -29,37 +29,35 @@ export class OrderSuccessComponent implements OnInit {
     private cartService: CartService
   ) {}
 
-  ngOnInit(): void {
+ngOnInit(): void {
 
-    this.route.queryParams.subscribe(params => {
+  this.route.queryParams.subscribe(params => {
 
-      // Original order ID
-      const id = params['orderId'];
+    // Original order ID
+    const id = params['orderId'];
 
-      this.orderId = id
-        ? String(id)
+    this.orderId = id
+      ? String(id)
+      : null;
+
+    // Detect exchange confirmation
+    this.isExchange =
+      params['type'] === 'exchange';
+
+    // Exchange request ID
+    const exchangeId = params['requestId'];
+
+    this.exchangeRequestId =
+      exchangeId
+        ? String(exchangeId)
         : null;
-
-      // Check whether this is an exchange confirmation
-      this.isExchange =
-        params['type'] === 'exchange';
-
-      // Exchange request ID
-      const exchangeId = params['requestId'];
-
-      this.exchangeRequestId =
-        exchangeId
-          ? String(exchangeId)
-          : null;
-
-    });
 
     // Clear cart only for normal orders
     if (!this.isExchange) {
       this.cartService.clearCart();
     }
 
-    // Calculate estimated delivery only for normal orders
+    // Calculate delivery only for normal orders
     if (!this.isExchange) {
 
       const today = new Date();
@@ -71,12 +69,18 @@ export class OrderSuccessComponent implements OnInit {
         this.addDaysSkippingSundays(startDate, 12);
 
       this.estimatedStart = startDate;
-
       this.estimatedEnd = endDate;
+
+    } else {
+
+      this.estimatedStart = null;
+      this.estimatedEnd = null;
 
     }
 
-  }
+  });
+
+}
 
   private addDaysSkippingSundays(
     start: Date,

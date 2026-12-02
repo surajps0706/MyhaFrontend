@@ -30,6 +30,7 @@ export class CheckoutComponent implements OnInit {
   agreedToTerms: boolean = false;
   shippingCalculated = false;
 shippingLoading = false;
+private shippingRequestId = 0;
 pricesRefreshed = false;
 
   isLoggedIn = false;
@@ -318,6 +319,13 @@ getItemTotal(item: any): number {
 
 placeOrder(): void {
 
+
+    // 0. Verify delivery charge is calculated
+  if (!this.shippingCalculated || this.shippingLoading) {
+    alert('Please wait until the delivery charge is calculated.');
+    return;
+  }
+
   // 1. Verify current product prices
   if (!this.pricesRefreshed) {
     alert('Please wait until current product prices are verified.');
@@ -456,80 +464,67 @@ placeOrder(): void {
 
   onPincodeChange() {
 
-  if (
-    this.checkoutData.pincode &&
-    this.checkoutData.pincode.length === 6
-  ) {
+  const requestId = ++this.shippingRequestId;
+  const pincode = this.checkoutData.pincode;
 
-    // 🔒 Block payment button while fetching
+  if (pincode && /^[0-9]{6}$/.test(pincode)) {
+
     this.shippingLoading = true;
     this.shippingCalculated = false;
-
-    this.http
-      .get<{ total_amount: number }>(
-        `${this.baseUrl}/shipping-charge?d_pin=${this.checkoutData.pincode}`
-      )
-      .subscribe({
-
-        next: (res) => {
-
-          const packing = res?.total_amount ?? 0;
-
-          // Delivery + packing charge
-          this.shippingCost = Math.round(
-            packing + 20
-          );
-
-          // Update final payable amount
-          this.updateGrandTotal();
-
-
-          // ✅ Now payment can be enabled
-          this.shippingCalculated = true;
-          this.shippingLoading = false;
-
-        },
-
-
-        error: (err) => {
-
-          console.error(
-            "❌ Failed to fetch shipping cost:",
-            err
-          );
-
-          this.shippingCost = 0;
-
-          this.updateGrandTotal();
-
-
-          // ❌ Keep payment disabled
-          this.shippingCalculated = false;
-          this.shippingLoading = false;
-
-          alert(
-            "Unable to calculate delivery charge. Please check pincode again."
-          );
-
-        }
-
-      });
-
-
-  } else {
-
     this.shippingCost = 0;
-
     this.updateGrandTotal();
 
-    // ❌ Invalid pincode means no payment
+    this.http.get<{ total_amount: number }>(
+      `${this.baseUrl}/shipping-charge?d_pin=${pincode}`
+    ).subscribe({
+
+      next: (res) => {
+        if (requestId !== this.shippingRequestId) {
+          return;
+        }
+
+        const amount = Number(res?.total_amount);
+
+        if (!Number.isFinite(amount) || amount < 0) {
+          this.shippingCost = 0;
+          this.shippingCalculated = false;
+          this.shippingLoading = false;
+          this.updateGrandTotal();
+          alert('Unable to calculate delivery charge. Please check pincode again.');
+          return;
+        }
+
+        this.shippingCost = Math.round(amount + 20);
+        this.updateGrandTotal();
+
+        this.shippingCalculated = true;
+        this.shippingLoading = false;
+      },
+
+      error: (err) => {
+        if (requestId !== this.shippingRequestId) {
+          return;
+        }
+
+        console.error("❌ Failed to fetch shipping cost:", err);
+
+        this.shippingCost = 0;
+        this.updateGrandTotal();
+
+        this.shippingCalculated = false;
+        this.shippingLoading = false;
+
+        alert("Unable to calculate delivery charge. Please check pincode again.");
+      }
+    });
+
+  } else {
+    this.shippingCost = 0;
+    this.updateGrandTotal();
     this.shippingCalculated = false;
     this.shippingLoading = false;
-
   }
-
 }
-
 
  
 
@@ -663,7 +658,7 @@ async openRazorpay(order: any) {
 
       // Do not clear the cart or allow another payment automatically.
       alert(
-        `Your payment was successful, but order confirmation is taking longer than expected.\n\n` +
+         `We could not confirm your order yet.\n\n` +
         `Order ID: ${orderId}\n\n` +
         `Please DO NOT make another payment. Contact support with this Order ID.`
       );
@@ -689,9 +684,21 @@ async openRazorpay(order: any) {
     }
   };
 
-  const rzp = new Razorpay(options);
+ const rzp = new Razorpay(options);
 
-  rzp.open();
+rzp.on('payment.failed', (response: any) => {
+  console.error('Razorpay payment failed:', response);
+
+  this.isCreatingOrder = false;
+
+  const description =
+    response?.error?.description ||
+    'Payment could not be completed. Please try again.';
+
+  alert(description);
+});
+
+rzp.open();
 }
 
 
@@ -748,33 +755,29 @@ async openRazorpay(order: any) {
   //   );
   // }
 
-  updateGrandTotal() {
-    const discount = this.discountAmount || 0;
+updateGrandTotal() {
 
-    // ✅ Calculate total quantity of all items
-    const totalQty = this.cartItems.reduce(
-      (sum, item) => sum + (item.quantity || 1),
-      0
-    );
+  const discount = this.discountAmount || 0;
 
-    // ✅ Base delivery (fetched or default)
-    let delivery = this.shippingCost || 0;
+  const totalQty = this.cartItems.reduce(
+    (sum, item) => sum + (Number(item.quantity) || 1),
+    0
+  );
 
-    // ✅ Add ₹20 extra to delivery if 3 or more items
-    if (totalQty >= 3) {
-      delivery += 20;
-    }
+  // Separate handling charge
+  this.handlingCharge = totalQty >= 3 ? 20 : 0;
 
-    // ✅ Save updated delivery cost
-    this.shippingCost = delivery;
+  // ShippingCost already includes Delhivery + ₹20 packing
+  this.grandTotal =
+    this.totalAmount +
+    this.shippingCost +
+    this.handlingCharge -
+    discount;
 
-    // ✅ Final grand total
-    this.grandTotal = this.totalAmount + this.shippingCost - discount;
-
-    console.log(
-      `🚚 Delivery: ₹${this.shippingCost} (Qty ${totalQty}), Grand Total: ₹${this.grandTotal}`
-    );
-  }
+  console.log(
+    `🚚 Delivery: ₹${this.shippingCost}, Handling: ₹${this.handlingCharge}, Grand Total: ₹${this.grandTotal}`
+  );
+}
 
   tac() {
     this.router.navigate(['/terms-and-conditions'])

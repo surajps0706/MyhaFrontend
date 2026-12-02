@@ -149,8 +149,10 @@
       <!-- Delivery + Discount + Grand Total -->
       <div class="summary-total">
         <span>Delivery Charge:</span>
-        <strong *ngIf="shippingCost">₹{{ shippingCost | number:'1.0-0' }}</strong>
-        <strong *ngIf="!shippingCost">—</strong>
+        <strong *ngIf="shippingCalculated">
+  ₹{{ (shippingCost + handlingCharge) | number:'1.0-0' }}
+</strong>
+<strong *ngIf="!shippingCalculated">—</strong>
       </div>
 
 
