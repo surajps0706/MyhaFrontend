@@ -686,6 +686,15 @@ async openRazorpay(order: any) {
 
  const rzp = new Razorpay(options);
 
+ console.log('RAZORPAY SDK CHECK:', {
+  available: typeof Razorpay !== 'undefined',
+  keyAvailable: !!environment.razorpayKey,
+  razorpayOrderId: razorpayOrderId,
+  amount: order.razorpay_order.amount
+});
+
+console.log('RAZORPAY INSTANCE CREATED');
+
 rzp.on('payment.failed', (response: any) => {
   console.error('Razorpay payment failed:', response);
 
@@ -699,6 +708,8 @@ rzp.on('payment.failed', (response: any) => {
 });
 
 rzp.open();
+
+console.log('RAZORPAY OPEN CALLED');
 }
 
 
