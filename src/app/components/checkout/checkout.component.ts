@@ -526,11 +526,52 @@ placeOrder(): void {
   }
 }
 
+
+
+private logCheckoutEvent(
+  orderId: string,
+  razorpayOrderId: string,
+  event: string,
+  details: any = {}
+): void {
+
+  const payload = {
+    orderId,
+    razorpayOrderId,
+    event,
+    details,
+    timestamp: new Date().toISOString(),
+    userAgent: navigator.userAgent
+  };
+
+  console.log('📌 Checkout activity:', payload);
+
+  this.http.post(
+    `${this.baseUrl}/checkout-event`,
+    payload
+  ).subscribe({
+    next: () => {
+      console.log(`✅ Checkout event saved: ${event}`);
+    },
+    error: (err) => {
+      console.error(`❌ Checkout event logging failed: ${event}`, err);
+    }
+  });
+}
+
  
 
 async openRazorpay(order: any) {
   const razorpayOrderId = order.razorpay_order.id;
   const orderId = order.orderId;
+
+  this.logCheckoutEvent(
+  orderId,
+  razorpayOrderId,
+  'checkout_open_requested'
+);
+
+let paymentSuccessCallbackReceived = false;
 
   const options = {
     key: environment.razorpayKey,
@@ -542,6 +583,15 @@ async openRazorpay(order: any) {
 
     handler: async (response: any) => {
       console.log('Payment successful:', response);
+
+      paymentSuccessCallbackReceived = true;
+  
+
+    this.logCheckoutEvent(
+  orderId,
+  razorpayOrderId,
+  'payment_success_callback'
+);
 
       const fullAddress =
         `${this.checkoutData.addressLine1}, ${this.checkoutData.addressLine2 || ''}`.trim();
@@ -671,45 +721,105 @@ async openRazorpay(order: any) {
     },
 
     modal: {
-      ondismiss: () => {
-        console.log('Razorpay payment window closed.');
+ondismiss: () => {
+  console.log('Razorpay payment window closed.');
 
-        // Allow retry only when the payment window is closed.
-        this.isCreatingOrder = false;
-      }
-    },
+  if (!paymentSuccessCallbackReceived) {
+    this.logCheckoutEvent(
+      orderId,
+      razorpayOrderId,
+      'checkout_dismissed'
+    );
+  }
+
+  this.isCreatingOrder = false;
+}
+},
 
     theme: {
       color: '#3399cc'
     }
   };
 
- const rzp = new Razorpay(options);
+ try {
 
- console.log('RAZORPAY SDK CHECK:', {
-  available: typeof Razorpay !== 'undefined',
-  keyAvailable: !!environment.razorpayKey,
-  razorpayOrderId: razorpayOrderId,
-  amount: order.razorpay_order.amount
-});
+  console.log('RAZORPAY SDK CHECK:', {
+    available: typeof Razorpay !== 'undefined',
+    keyAvailable: !!environment.razorpayKey,
+    razorpayOrderId: razorpayOrderId,
+    amount: order.razorpay_order.amount
+  });
 
-console.log('RAZORPAY INSTANCE CREATED');
+  if (typeof Razorpay === 'undefined') {
+    throw new Error('Razorpay SDK is not loaded');
+  }
 
-rzp.on('payment.failed', (response: any) => {
-  console.error('Razorpay payment failed:', response);
+  if (!environment.razorpayKey) {
+    throw new Error('Razorpay key is missing');
+  }
+
+  const rzp = new Razorpay(options);
+
+  console.log('RAZORPAY INSTANCE CREATED');
+
+  this.logCheckoutEvent(
+    orderId,
+    razorpayOrderId,
+    'checkout_instance_created'
+  );
+
+  rzp.on('payment.failed', (response: any) => {
+
+    console.error('Razorpay payment failed:', response);
+
+    this.logCheckoutEvent(
+      orderId,
+      razorpayOrderId,
+      'payment_failed',
+      {
+        code: response?.error?.code,
+        description: response?.error?.description,
+        source: response?.error?.source,
+        reason: response?.error?.reason
+      }
+    );
+
+    this.isCreatingOrder = false;
+
+    const description =
+      response?.error?.description ||
+      'Payment could not be completed. Please try again.';
+
+    alert(description);
+  });
+
+  rzp.open();
+
+console.log('RAZORPAY OPEN CALLED');
+
+this.logCheckoutEvent(
+  orderId,
+  razorpayOrderId,
+  'checkout_open_called'
+);
+
+} catch (error: any) {
+
+  console.error('RAZORPAY INITIALIZATION ERROR:', error);
+
+  this.logCheckoutEvent(
+    orderId,
+    razorpayOrderId,
+    'checkout_init_error',
+    {
+      message: error?.message || 'Unknown error'
+    }
+  );
 
   this.isCreatingOrder = false;
 
-  const description =
-    response?.error?.description ||
-    'Payment could not be completed. Please try again.';
-
-  alert(description);
-});
-
-rzp.open();
-
-console.log('RAZORPAY OPEN CALLED');
+  alert('Unable to open payment checkout. Please try again.');
+}
 }
 
 
