@@ -876,9 +876,13 @@ private verifyExchangePayment(
 
         // Stop if backend verification failed
         // Handle payment still processing
+// Handle payment still processing
 if (response?.pending === true) {
 
   if (retryAttempt < 10) {
+
+    // Keep the payment flow locked while checking
+    this.isProcessingPayment = true;
 
     this.successMessage =
       `Payment is processing. Checking confirmation (${retryAttempt + 1}/10)...`;
@@ -979,9 +983,7 @@ if (!response?.success) {
         );
 
         this.errorMessage =
-          error?.error?.detail ||
-          error?.error?.message ||
-          'Payment verification could not be completed. Please contact support.';
+  'We received your payment response, but confirmation is temporarily unavailable. Please do not pay again. Contact support with your exchange request ID.'; 
 
       }
 

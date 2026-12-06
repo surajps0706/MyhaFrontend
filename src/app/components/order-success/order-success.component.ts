@@ -18,6 +18,8 @@ export class OrderSuccessComponent implements OnInit {
 
   exchangeRequestId: string | null = null;
 
+  isInvalidConfirmation = false;
+
   isExchange = false;
 
   estimatedStart: Date | null = null;
@@ -32,6 +34,9 @@ export class OrderSuccessComponent implements OnInit {
 ngOnInit(): void {
 
   this.route.queryParams.subscribe(params => {
+
+    // Reset invalid state
+    this.isInvalidConfirmation = false;
 
     // Original order ID
     const id = params['orderId'];
@@ -51,6 +56,18 @@ ngOnInit(): void {
       exchangeId
         ? String(exchangeId)
         : null;
+
+    // Validate exchange confirmation references
+    if (this.isExchange && (!this.orderId || !this.exchangeRequestId)) {
+
+      console.error('Missing exchange confirmation references', {
+        orderId: this.orderId,
+        requestId: this.exchangeRequestId
+      });
+
+      this.isInvalidConfirmation = true;
+      return;
+    }
 
     // Clear cart only for normal orders
     if (!this.isExchange) {

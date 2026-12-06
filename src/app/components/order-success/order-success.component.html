@@ -1,96 +1,118 @@
-
+```html
 <div class="success-container">
   <div class="success-card">
 
-    <!-- Success Icon -->
-    <div class="success-icon">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52">
-        <circle class="circle" cx="26" cy="26" r="25" fill="none" />
-        <path class="check" fill="none" d="M14 27l7 7 17-17" />
-      </svg>
-    </div>
+    <!-- Invalid Confirmation -->
+    <ng-container *ngIf="isInvalidConfirmation; else confirmationContent">
 
-    <!-- Title & Subtitle -->
-    <h2>
-      {{ isExchange ? 'Exchange Approved' : 'Order Confirmed' }}
-    </h2>
+      <div class="success-icon error-icon">
+        <span>!</span>
+      </div>
 
-    <p class="thank-you">
-      <ng-container *ngIf="isExchange">
-        Your exchange payment was successful.
-      </ng-container>
+      <h2>Confirmation Unavailable</h2>
 
-      <ng-container *ngIf="!isExchange">
-        Thank you for shopping with <b>Myha Couture</b>
-      </ng-container>
-    </p>
-
-    <!-- Order Info -->
-<div class="order-info" *ngIf="orderId || (isExchange && exchangeRequestId)">
-     <p *ngIf="orderId">
-  <strong>Original Order ID</strong>
-  <span class="order-id">{{ orderId }}</span>
-</p>
-
-      <!-- Exchange Request ID -->
-      <p *ngIf="isExchange && exchangeRequestId">
-        <strong>Exchange Request ID</strong>
-        <span class="order-id">{{ exchangeRequestId }}</span>
+      <p class="thank-you">
+        We could not verify the confirmation details.
+        Please contact Myha Couture support before taking any further action.
       </p>
 
-      <!-- Exchange Status -->
-      <p *ngIf="isExchange">
-  <strong>Exchange Payment</strong>
-  <span class="exchange-approved">Payment Successful</span>
-</p>
-
-      <!-- Normal Order Note -->
-      <p class="note" *ngIf="!isExchange">
-        Please save this Order ID for tracking and future reference.
+      <p *ngIf="orderId">
+        <strong>Original Order ID:</strong> {{ orderId }}
       </p>
 
-      <!-- Exchange Note -->
-      <p class="note" *ngIf="isExchange">
-        Your size exchange has been approved.
-        Please save your original Order ID and exchange request ID
-        for future reference.
+      <p *ngIf="exchangeRequestId">
+        <strong>Exchange Request ID:</strong> {{ exchangeRequestId }}
       </p>
 
-      <!-- Normal Order Delivery -->
-      <p
-        *ngIf="!isExchange && estimatedStart && estimatedEnd"
-        class="delivery"
-      >
-        <strong>Estimated Delivery</strong><br />
+    </ng-container>
 
-        {{ estimatedStart | date:'dd MMM' }} –
-        {{ estimatedEnd | date:'dd MMM yyyy' }}
+    <!-- Valid Confirmation -->
+    <ng-template #confirmationContent>
 
-        <br />
+      <!-- Success Icon -->
+      <div class="success-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52">
+          <circle class="circle" cx="26" cy="26" r="25" fill="none" />
+          <path class="check" fill="none" d="M14 27l7 7 17-17" />
+        </svg>
+      </div>
 
-        <small>(Excluding Sundays)</small>
+      <h2>
+        {{ isExchange ? 'Exchange Approved' : 'Order Confirmed' }}
+      </h2>
+
+      <p class="thank-you">
+        <ng-container *ngIf="isExchange">
+          Your exchange payment was successful.
+        </ng-container>
+
+        <ng-container *ngIf="!isExchange">
+          Thank you for shopping with <b>Myha Couture</b>
+        </ng-container>
       </p>
 
-    </div>
+      <div class="order-info" *ngIf="orderId || (isExchange && exchangeRequestId)">
 
-    <!-- Buttons -->
-    <div class="button-group">
+        <p *ngIf="orderId">
+          <strong>Original Order ID</strong>
+          <span class="order-id">{{ orderId }}</span>
+        </p>
 
-      <a routerLink="/products" class="btn primary">
-        Continue Shopping
-      </a>
+        <p *ngIf="isExchange && exchangeRequestId">
+          <strong>Exchange Request ID</strong>
+          <span class="order-id">{{ exchangeRequestId }}</span>
+        </p>
 
-      <!-- Track normal order only -->
-      <a
-        [routerLink]="['/track']"
-        [queryParams]="{ orderId: orderId }"
-        class="btn secondary"
-        *ngIf="orderId && !isExchange"
-      >
-        Track Order
-      </a>
+        <p *ngIf="isExchange">
+          <strong>Exchange Payment</strong>
+          <span class="exchange-approved">Payment Successful</span>
+        </p>
 
-    </div>
+        <p class="note" *ngIf="!isExchange">
+          Please save this Order ID for tracking and future reference.
+        </p>
+
+        <p class="note" *ngIf="isExchange">
+          Your size exchange has been approved.
+          Please save your original Order ID and exchange request ID
+          for future reference.
+        </p>
+
+        <p
+          *ngIf="!isExchange && estimatedStart && estimatedEnd"
+          class="delivery"
+        >
+          <strong>Estimated Delivery</strong><br />
+
+          {{ estimatedStart | date:'dd MMM' }} –
+          {{ estimatedEnd | date:'dd MMM yyyy' }}
+
+          <br />
+
+          <small>(Excluding Sundays)</small>
+        </p>
+
+      </div>
+
+      <div class="button-group">
+
+        <a routerLink="/products" class="btn primary">
+          Continue Shopping
+        </a>
+
+        <a
+          [routerLink]="['/track']"
+          [queryParams]="{ orderId: orderId }"
+          class="btn secondary"
+          *ngIf="orderId && !isExchange"
+        >
+          Track Order
+        </a>
+
+      </div>
+
+    </ng-template>
 
   </div>
 </div>
+```
