@@ -720,20 +720,30 @@ let paymentSuccessCallbackReceived = false;
       contact: this.checkoutData.phone
     },
 
-    modal: {
-ondismiss: () => {
-  console.log('Razorpay payment window closed.');
 
-  if (!paymentSuccessCallbackReceived) {
-    this.logCheckoutEvent(
+modal: {
+  ondismiss: () => {
+    console.log('RAZORPAY CHECKOUT DISMISSED', {
       orderId,
       razorpayOrderId,
-      'checkout_dismissed'
-    );
-  }
+      timestamp: new Date().toISOString()
+    });
 
-  this.isCreatingOrder = false;
-}
+    if (!paymentSuccessCallbackReceived) {
+      this.logCheckoutEvent(
+        orderId,
+        razorpayOrderId,
+        'checkout_dismissed',
+        {
+          dismissalDetected: true,
+          paymentCallbackReceived: false,
+          page: 'checkout'
+        }
+      );
+    }
+
+    this.isCreatingOrder = false;
+  }
 },
 
     theme: {
@@ -768,30 +778,33 @@ ondismiss: () => {
     'checkout_instance_created'
   );
 
-  rzp.on('payment.failed', (response: any) => {
+  
+rzp.on('payment.failed', (response: any) => {
 
-    console.error('Razorpay payment failed:', response);
+  console.error('RAZORPAY PAYMENT FAILED:', response);
 
-    this.logCheckoutEvent(
-      orderId,
-      razorpayOrderId,
-      'payment_failed',
-      {
-        code: response?.error?.code,
-        description: response?.error?.description,
-        source: response?.error?.source,
-        reason: response?.error?.reason
-      }
-    );
+  this.logCheckoutEvent(
+    orderId,
+    razorpayOrderId,
+    'payment_failed',
+    {
+      code: response?.error?.code,
+      description: response?.error?.description,
+      source: response?.error?.source,
+      reason: response?.error?.reason,
+      paymentId: response?.error?.metadata?.payment_id
+    }
+  );
 
-    this.isCreatingOrder = false;
+  this.isCreatingOrder = false;
 
-    const description =
-      response?.error?.description ||
-      'Payment could not be completed. Please try again.';
+  const description =
+    response?.error?.description ||
+    'Payment could not be completed. Please try again.';
 
-    alert(description);
-  });
+  alert(description);
+});
+
 
   rzp.open();
 
