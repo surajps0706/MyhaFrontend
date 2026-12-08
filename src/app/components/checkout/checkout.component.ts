@@ -573,6 +573,81 @@ async openRazorpay(order: any) {
 
 let paymentSuccessCallbackReceived = false;
 
+const checkoutOpenedAt = Date.now();
+
+let hiddenAt: number | null = null;
+let totalHiddenMs = 0;
+let tabSwitchCount = 0;
+
+const logVisibility = (event: string, extra: any = {}) => {
+  this.logCheckoutEvent(
+    orderId,
+    razorpayOrderId,
+    event,
+    {
+      timestamp: new Date().toISOString(),
+      elapsedSeconds: Math.round(
+        (Date.now() - checkoutOpenedAt) / 1000
+      ),
+      visibilityState: document.visibilityState,
+      tabSwitchCount,
+      ...extra
+    }
+  );
+};
+
+const visibilityHandler = () => {
+  if (document.visibilityState === 'hidden') {
+    if (hiddenAt === null) {
+      hiddenAt = Date.now();
+      tabSwitchCount++;
+
+      logVisibility('checkout_tab_hidden');
+    }
+  } else {
+    if (hiddenAt !== null) {
+      const hiddenDuration = Date.now() - hiddenAt;
+      totalHiddenMs += hiddenDuration;
+      hiddenAt = null;
+
+      logVisibility('checkout_tab_visible', {
+        lastHiddenDurationSeconds: Math.round(
+          hiddenDuration / 1000
+        ),
+        totalHiddenDurationSeconds: Math.round(
+          totalHiddenMs / 1000
+        )
+      });
+    }
+  }
+};
+
+const pageHideHandler = () => {
+  logVisibility('checkout_pagehide');
+};
+
+const cleanupCheckoutListeners = () => {
+  document.removeEventListener(
+    'visibilitychange',
+    visibilityHandler
+  );
+
+  window.removeEventListener(
+    'pagehide',
+    pageHideHandler
+  );
+};
+
+document.addEventListener(
+  'visibilitychange',
+  visibilityHandler
+);
+
+window.addEventListener(
+  'pagehide',
+  pageHideHandler
+);
+
   const options = {
     key: environment.razorpayKey,
     amount: order.razorpay_order.amount,
@@ -723,24 +798,58 @@ let paymentSuccessCallbackReceived = false;
 
 modal: {
   ondismiss: () => {
-    console.log('RAZORPAY CHECKOUT DISMISSED', {
-      orderId,
-      razorpayOrderId,
-      timestamp: new Date().toISOString()
-    });
+
+    const now = Date.now();
+
+    // Calculate total time spent with the tab hidden
+    if (hiddenAt !== null) {
+      totalHiddenMs += now - hiddenAt;
+      hiddenAt = null;
+    }
+
+    const checkoutDurationSeconds = Math.round(
+      (now - checkoutOpenedAt) / 1000
+    );
+
+    const totalHiddenDurationSeconds = Math.round(
+      totalHiddenMs / 1000
+    );
+
+    const dismissalDetails = {
+      dismissalDetected: true,
+      paymentCallbackReceived: paymentSuccessCallbackReceived,
+
+      timestamp: new Date().toISOString(),
+
+      checkoutDurationSeconds,
+      totalHiddenDurationSeconds,
+
+      tabSwitchCount,
+      visibilityState: document.visibilityState,
+
+      page: 'checkout'
+    };
+
+    console.log(
+      'RAZORPAY CHECKOUT DISMISSED',
+      {
+        orderId,
+        razorpayOrderId,
+        ...dismissalDetails
+      }
+    );
 
     if (!paymentSuccessCallbackReceived) {
       this.logCheckoutEvent(
         orderId,
         razorpayOrderId,
         'checkout_dismissed',
-        {
-          dismissalDetected: true,
-          paymentCallbackReceived: false,
-          page: 'checkout'
-        }
+        dismissalDetails
       );
     }
+
+    // Remove browser event listeners
+    cleanupCheckoutListeners();
 
     this.isCreatingOrder = false;
   }
